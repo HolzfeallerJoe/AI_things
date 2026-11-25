@@ -1,0 +1,56 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/Berlin",
+  "dependencyDashboard": { "enabled": true },
+  "addLabels": ["type:dependency", "auto-update"],
+  "fetchChangeLogs": "off",
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 0,
+  "automerge": false,
+  "platformAutomerge": true,
+  "automergeType": "pr",
+  "ignoreTests": false,
+  "rebaseWhen": "behind-base-branch",
+  "ignoreUnstable": true,
+  "enabledManagers": ["npm", "dockerfile", "docker-compose", "gitlabci"],
+  "ignorePaths": [],
+  "docker-compose": {
+    "managerFilePatterns": ["/(^|/)(docker-compose|compose\\.(local|manual-test))\\.ya?ml$/"]
+  },
+  "bumpVersions": [
+    {
+      "name": "Application version in manifest and lockfile",
+      "filePatterns": ["package.json", "package-lock.json"],
+      "bumpType": "patch",
+      "matchStrings": ["^\\{\\s*\"name\":\\s*\"__NPM_PACKAGE_REGEX__\",\\s*\"version\":\\s*\"(?<version>\\d+\\.\\d+\\.\\d+)\""]
+    },
+    {
+      "name": "Application version in lockfile root package",
+      "filePatterns": ["package-lock.json"],
+      "bumpType": "patch",
+      "matchStrings": ["\"packages\":\\s*\\{\\s*\"\":\\s*\\{\\s*\"name\":\\s*\"__NPM_PACKAGE_REGEX__\",\\s*\"version\":\\s*\"(?<version>\\d+\\.\\d+\\.\\d+)\""]
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Raise npm dependency minimum versions together with the lockfile",
+      "matchManagers": ["npm"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "minor and patch dependencies",
+      "groupSlug": "minor-patch",
+      "prConcurrentLimit": 0,
+      "automerge": true
+    },
+    { "matchUpdateTypes": ["major"], "automerge": false },
+    {
+      "description": "Node runtime changes require an explicit support-policy review",
+      "matchPackageNames": ["node"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}

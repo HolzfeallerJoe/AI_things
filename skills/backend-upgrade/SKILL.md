@@ -25,9 +25,11 @@ Keep application upgrades, database server upgrades, schema changes, and infrast
 
 ## Choose the relevant conventions
 
-Read [references/standards.md](references/standards.md) when configuring dependency automation, CI inputs, versioning, releases, or environment selection. It separates the user's shared defaults from additional recommendations.
+Read [references/standards.md](references/standards.md) when configuring dependency automation, CI inputs, versioning, releases, or environment selection. It separates required user conventions from additional recommendations.
 
-Map branch roles and version files to the target project. Apply defaults only to areas covered by the request. Preserve existing explicit project choices; explain conflicts before changing them. Do not introduce Renovate, containers, a new branch model, or a new hosting platform merely because examples mention them.
+For GitLab CI or Renovate work, also read [references/gitlab-ci.md](references/gitlab-ci.md) and use the bundled canonical templates. This is the user's required configuration, not an optional example. Keep its job/input names, run modes, update policy and publication safeguards consistent across projects. Adapt only the documented project-specific values; do not request a reference repository or depend on one. Explicit user instructions can override this policy. Do not change an unrelated CI platform merely to apply the template.
+
+Map branch roles and version files to the target project. Apply the required conventions only to areas covered by the request. Preserve existing explicit project choices; explain conflicts before changing them. Do not introduce containers, a new branch model, or a new hosting platform merely because examples mention them.
 
 Before implementing provider-specific configuration, verify the installed version and relevant official documentation or schema. Do not transplant old tool options, image versions, regular expressions, or credentials from another project.
 
@@ -41,7 +43,7 @@ Keep one application-version source and update only its corresponding manifest o
 
 Treat application rollback and data rollback separately. A backup is not a verified recovery path until restoration has been exercised in an appropriate environment. Do not replace an existing database volume with an empty one to make a test pass.
 
-Recommendations in the reference are candidates for the requested work, not instructions to add unrelated features or block an otherwise authorized task.
+Only the section titled "Additional recommendations" in the standards reference is optional. The canonical GitLab/Renovate policy is required within its stated scope. Neither section authorizes unrelated features or additional external actions.
 
 ## Verify the actual result
 

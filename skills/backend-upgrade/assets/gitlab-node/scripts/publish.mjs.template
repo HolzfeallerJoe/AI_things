@@ -1,0 +1,77 @@
+import { readFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+export function compareVersions(a, b) {
+  const av = a.split('.').map(BigInt), bv = b.split('.').map(BigInt);
+  for (let i = 0; i < 3; i++) if (av[i] !== bv[i]) return av[i] > bv[i] ? 1 : -1;
+  return 0;
+}
+export function publication(version, branch, sha) {
+  if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) throw new Error('Invalid application version');
+  if (branch === '__PRODUCTION_BRANCH__') return { tag: version, alias: 'latest' };
+  if (branch === '__INTEGRATION_BRANCH__') return { tag: `${version}-dev`, alias: '__INTEGRATION_ALIAS__' };
+  if (!/^[a-f0-9]{7,40}$/.test(sha)) throw new Error('Invalid commit identifier');
+  return { tag: `${version}-preview.${sha}`, alias: null };
+}
+function docker(args, input) {
+  const result = spawnSync('docker', args, { stdio: input === undefined ? 'inherit' : ['pipe', 'inherit', 'inherit'], input });
+  if (result.status !== 0) throw new Error('Docker command failed');
+}
+export async function registryTags(env, fetcher = fetch) {
+  const image = env.CI_REGISTRY_IMAGE;
+  const prefix = `${env.CI_REGISTRY}/`;
+  if (!image?.startsWith(prefix)) throw new Error('Unexpected registry image');
+  const root = `https://${env.CI_REGISTRY}`;
+  let url = `${root}/v2/${image.slice(prefix.length)}/tags/list?n=1000`;
+  let authorization;
+  const tags = [];
+  while (url) {
+    let response = await fetcher(url, { headers: authorization ? { Authorization: authorization } : {}, redirect: 'error' });
+    if (response.status === 401 && !authorization) {
+      const challenge = response.headers.get('www-authenticate');
+      const values = Object.fromEntries([...String(challenge).matchAll(/(realm|service|scope)="([^"]+)"/g)].map(m => [m[1], m[2]]));
+      if (!values.realm || new URL(values.realm).protocol !== 'https:') throw new Error('Invalid registry authentication');
+      // Trust only the GitLab host configured for this pipeline, or the registry itself.
+      const realm = new URL(values.realm);
+      if (![new URL(env.CI_SERVER_URL).host, env.CI_REGISTRY].includes(realm.host)) throw new Error('Unexpected authentication host');
+      if (values.service) realm.searchParams.set('service', values.service);
+      if (values.scope) realm.searchParams.set('scope', values.scope);
+      const tokenResponse = await fetcher(realm, { headers: { Authorization: `Basic ${Buffer.from(`${env.CI_REGISTRY_USER}:${env.CI_REGISTRY_PASSWORD}`).toString('base64')}` }, redirect: 'error' });
+      if (!tokenResponse.ok) throw new Error('Registry authentication failed');
+      const token = await tokenResponse.json();
+      if (!token.token && !token.access_token) throw new Error('Registry token missing');
+      authorization = `Bearer ${token.token ?? token.access_token}`;
+      response = await fetcher(url, { headers: { Authorization: authorization }, redirect: 'error' });
+    }
+    if (response.status === 404 && !tags.length) return [];
+    if (!response.ok) throw new Error('Cannot inspect existing registry versions');
+    tags.push(...((await response.json()).tags ?? []));
+    const next = response.headers.get('link')?.match(/<([^>]+)>;\s*rel="next"/);
+    url = next ? new URL(next[1], url).href : null;
+    if (url && new URL(url).origin !== root) throw new Error('Unexpected registry pagination host');
+  }
+  return tags;
+}
+async function main() {
+  const env = process.env;
+  if (env.CI_PIPELINE_SOURCE === 'schedule' || env.ARTIFACT_BUILD === 'false') throw new Error('Publication disabled');
+  for (const name of ['CI_REGISTRY', 'CI_REGISTRY_IMAGE', 'CI_REGISTRY_USER', 'CI_REGISTRY_PASSWORD', 'CI_SERVER_URL']) if (!env[name]) throw new Error(`Missing ${name}`);
+  const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  const { tag, alias } = publication(version, env.CI_COMMIT_BRANCH, env.CI_COMMIT_SHA);
+  const tags = await registryTags(env);
+  if (tags.includes(tag)) throw new Error('Version already published; bump package.json instead of overwriting it');
+  docker(['login', '--username', env.CI_REGISTRY_USER, '--password-stdin', env.CI_REGISTRY], env.CI_REGISTRY_PASSWORD);
+  const image = `${env.CI_REGISTRY_IMAGE}:${tag}`;
+  docker(['build', '--pull', '--label', `org.opencontainers.image.version=${version}`, '--label', `org.opencontainers.image.revision=${env.CI_COMMIT_SHA}`, '-t', image, '.']);
+  docker(['push', image]);
+  const higherStable = tags.some(t => /^\d+\.\d+\.\d+$/.test(t) && compareVersions(t, version) > 0);
+  if (alias && !(alias === 'latest' && higherStable)) {
+    docker(['tag', image, `${env.CI_REGISTRY_IMAGE}:${alias}`]);
+    docker(['push', `${env.CI_REGISTRY_IMAGE}:${alias}`]);
+  }
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(() => {
+  console.error('Image publication failed. Check CI configuration, version uniqueness and registry access.');
+  process.exitCode = 1;
+});

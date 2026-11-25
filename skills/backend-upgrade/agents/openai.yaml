@@ -1,4 +1,4 @@
 interface:
   display_name: "Backend rewrites and upgrades"
   short_description: "Plan and verify backend upgrades and migrations"
-  default_prompt: "Use $backend-upgrade to assess this backend and carry out the requested rewrite, upgrade, or migration using the shared dependency, CI, release, and verification standards."
+  default_prompt: "Use $backend-upgrade to assess this backend and carry out the requested rewrite, upgrade, or migration. For GitLab CI and Renovate, use the skill's canonical templates and policy, adapting only the documented project values. Apply the shared release and verification standards."

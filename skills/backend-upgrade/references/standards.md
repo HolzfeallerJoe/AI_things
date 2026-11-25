@@ -1,17 +1,17 @@
-# Shared defaults
+# Shared standards
 
-These are reusable user conventions. Adapt names and mechanisms to the target project, and apply them only where the task authorizes configuration work. They do not require every backend to adopt the same stack.
+These are required user conventions for configuration work within the requested scope. For GitLab CI and Renovate, use [the canonical configuration](gitlab-ci.md) and its bundled assets. Adapt project values, not the policy or pipeline structure. Explicit user instructions take precedence. These standards do not require every backend to adopt the same application stack.
 
 ## Dependency automation
 
 - Run the dependency bot through the project's CI platform, with scheduled and manual entry points.
-- Expose a mode input with `auto`, `run`, and `dry-run`, defaulting to `auto`. Resolve it to a regular run on the designated integration and production branches and to a dry-run on other branches. An explicit `run` may exercise a feature branch with the normal grouping and merge rules.
+- Use the exact GitLab pipeline input `renovate-mode`, with `auto`, `run`, and `dry-run`, defaulting to `auto`. Resolve it to a regular run on the designated integration and production branches and to a dry-run on other branches. An explicit `run` may exercise a feature branch with the normal grouping and merge rules.
 - Group minor and patch dependency updates into one merge request. Enable automerge after required checks succeed. Keep major updates in separate requests with manual merging.
 - Use a repository-wide concurrency limit of five open update requests. Exempt the minor/patch group where the bot supports that override. The remaining requests still follow a repository-wide limit; this is not an independent quota of five major requests plus the group.
 - For Renovate, use `rangeStrategy: "bump"` for supported managers such as npm, so manifest minimums and lockfiles advance together. Skip unstable prereleases by default.
 - Add consistent labels such as `type:dependency` and `auto-update`. Enable the dependency dashboard and link to it from project documentation instead of synchronizing its content into the README.
-- Set an explicit timezone. Use the project's chosen timezone, or `Europe/Berlin` when no different user preference exists. Choose a documented schedule that fits its maintenance cadence.
-- Avoid making an unrelated platform token a prerequisite. For example, missing GitHub credentials should not prevent updates in a GitLab project. Consider disabling optional changelog fetching if it causes that dependency.
+- Use `Europe/Berlin` unless the user explicitly chooses another timezone. Configure the regular Monday 05:00 run in the GitLab schedule; do not add a second repository time window that prevents manual runs.
+- Set `fetchChangeLogs: "off"` for GitLab so no GitHub token is required. Keep the dashboard enabled and use platform MR automerge only after successful required checks.
 - Keep live and test-branch behavior equivalent except for explicitly selected dry-run behavior. Do not silently add a one-request test limit or disable automerge only for the test branch.
 
 For Renovate, verify grouping, overrides, and the effective configuration with the current validator. A dry-run does not prove that the bot can create branches, open requests, or merge. Check actual platform merge permissions, protected-variable availability, and required checks before claiming automerge works. A successful pipeline that skips all relevant tests is insufficient evidence.
@@ -37,10 +37,10 @@ Serialize the whole production publication decision, from checking existing vers
 
 ## Build controls
 
-- Expose an artifact-build input with `auto`, `true`, and `false`, defaulting to `auto`.
+- Use the exact GitLab pipeline input `image-build`, with string values `auto`, `true`, and `false`, defaulting to `auto`.
 - `auto` enables application artifact publication on the designated integration and production branches.
 - `true` explicitly enables the build for the selected branch. `false` explicitly skips it.
-- Scheduled dependency-maintenance pipelines skip application artifact publication even when the build input is enabled. Required validation still runs when applicable.
+- Scheduled and merge-request pipelines skip application artifact publication even when the build input is enabled. Validation remains enabled for all pipeline types.
 - Do not confuse container pull policy with application updates. Use only policies allowed by the runner or hosting platform; a repository setting cannot override runner restrictions.
 
 ## Environment isolation

@@ -1,0 +1,29 @@
+#!/bin/sh
+set -eu
+renovate_mode="${1:-auto}"
+case "$renovate_mode" in
+  auto)
+    case "${CI_COMMIT_BRANCH:-}" in
+      __INTEGRATION_BRANCH__|__PRODUCTION_BRANCH__) unset RENOVATE_DRY_RUN ;;
+      *) export RENOVATE_DRY_RUN=full ;;
+    esac ;;
+  run) unset RENOVATE_DRY_RUN ;;
+  dry-run) export RENOVATE_DRY_RUN=full ;;
+  *) echo 'renovate-mode must be auto, run or dry-run' >&2; exit 1 ;;
+esac
+: "${RENOVATE_TOKEN:?Set a masked bot token with repository API access}"
+export RENOVATE_PLATFORM=gitlab
+export RENOVATE_ENDPOINT="${CI_API_V4_URL:?Set the GitLab API endpoint}/"
+export RENOVATE_AUTODISCOVER=false
+export RENOVATE_REPOSITORIES="${CI_PROJECT_PATH:?Set the GitLab project path}"
+export RENOVATE_CONFIG_FILE="${CI_PROJECT_DIR:?Set the CI checkout path}/renovate.json"
+export RENOVATE_ONBOARDING=false
+export RENOVATE_REQUIRE_CONFIG=ignored
+export RENOVATE_BINARY_SOURCE=global
+export RENOVATE_GITHUB_TOKEN_WARN=false
+# Use the selected branch as the base for both real and dry runs.
+: "${CI_COMMIT_BRANCH:?Run against a branch}"
+renovate_base_branch_patterns="$(node -e 'process.stdout.write(JSON.stringify([process.env.CI_COMMIT_BRANCH]))')"
+export RENOVATE_BASE_BRANCH_PATTERNS="$renovate_base_branch_patterns"
+echo "Renovate dry-run: ${RENOVATE_DRY_RUN:-disabled}"
+exec renovate

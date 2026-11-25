@@ -1,0 +1,81 @@
+spec:
+  inputs:
+    renovate-mode:
+      type: string
+      description: 'auto: run on __INTEGRATION_BRANCH__/__PRODUCTION_BRANCH__, dry-run elsewhere. run: create update MRs. dry-run: preview only.'
+      options: [auto, run, dry-run]
+      default: auto
+    image-build:
+      type: string
+      description: 'auto: publish on __INTEGRATION_BRANCH__/__PRODUCTION_BRANCH__. true: publish on the selected branch. false: skip. Scheduled and MR pipelines never publish.'
+      options: [auto, 'true', 'false']
+      default: auto
+---
+
+stages: [renovate, validate, build_image]
+
+renovate:
+  stage: renovate
+  image:
+    name: renovate/renovate:44.258.1-full
+    pull_policy: always
+  resource_group: __PROJECT_SLUG__-renovate
+  interruptible: false
+  variables:
+    GIT_STRATEGY: fetch
+    RENOVATE_PLATFORM: gitlab
+    RENOVATE_ENDPOINT: '$CI_API_V4_URL'
+    RENOVATE_AUTODISCOVER: 'false'
+    RENOVATE_REPOSITORIES: '$CI_PROJECT_PATH'
+    RENOVATE_CONFIG_FILE: '$CI_PROJECT_DIR/renovate.json'
+    RENOVATE_REQUIRE_CONFIG: ignored
+    RENOVATE_ONBOARDING: 'false'
+    RENOVATE_BINARY_SOURCE: global
+    LOG_LEVEL: info
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH'
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH'
+  script:
+    - renovate-config-validator --strict renovate.json
+    - sh scripts/renovate.sh "$[[ inputs.renovate-mode ]]"
+
+validate:
+  stage: validate
+  image: node:26.13.1-bookworm-slim
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - when: on_success
+  services:
+    - name: mongo:8.0
+      alias: mongodb
+  script:
+    # Override any project/group variable so tests always use the isolated CI service.
+    - export TEST_MONGODB_URI=mongodb://mongodb:27017
+    - npm ci --ignore-scripts
+    - npm run check
+    - npm test
+    - npm run test:integration
+    - npm audit --omit=dev --audit-level=high
+
+build_image:
+  stage: build_image
+  image: node:26.13.1-alpine
+  services:
+    - name: docker:29.9.2-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /certs
+    DOCKER_TLS_VERIFY: '1'
+    DOCKER_CERT_PATH: /certs/client
+  resource_group: __PROJECT_SLUG__-image-publication
+  before_script:
+    - apk add --no-cache docker-cli docker-cli-buildx
+  script:
+    - export ARTIFACT_BUILD="$[[ inputs.image-build ]]"
+    - node scripts/publish.mjs
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH && "$[[ inputs.image-build ]]" == "true"'
+    - if: '"$[[ inputs.image-build ]]" == "auto" && ($CI_COMMIT_BRANCH == "__INTEGRATION_BRANCH__" || $CI_COMMIT_BRANCH == "__PRODUCTION_BRANCH__")'
