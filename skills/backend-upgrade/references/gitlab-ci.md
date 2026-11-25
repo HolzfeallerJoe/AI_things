@@ -31,18 +31,27 @@ inputs with ad hoc pipeline variables or change their names:
 
 Use exactly these three job/stage names, in this order:
 
-1. `renovate`: run on scheduled and web pipelines with a branch. Validate
-   `renovate.json` with `renovate-config-validator --strict`, then invoke the bot.
-   The web job starts automatically; there is no second manual-job click.
-2. `validate`: run the application's syntax/build checks, unit and integration tests,
+1. `validate`: run the application's syntax/build checks, unit and integration tests,
    and relevant dependency security checks. Include merge-request pipelines explicitly.
    Do not copy a narrower MR-only validation rule or allow a publishing pipeline to
    bypass required tests. Override test database settings inside the job so deployment
    variables cannot redirect tests to a live database.
+2. `renovate`: run on scheduled and web pipelines with a branch, only after successful
+   application validation. Validate `renovate.json` with
+   `renovate-config-validator --strict`, then invoke the bot. The web job starts
+   automatically; there is no second manual-job click.
 3. `build_image`: run in a public Node LTS image with Docker CLI/buildx. Keep publication
    serialized across version inspection, build, push and moving-alias decisions.
-   Use the existing runner's supported Docker transport; the bundled setup uses
-   Docker-in-Docker with TLS and a shared client-certificate volume.
+   The bundled setup uses the runner's mounted `/var/run/docker.sock`. Explicitly
+   select `unix:///var/run/docker.sock`, clear inherited Docker context/TLS variables,
+   check that the socket exists and run `docker version` before publication.
+
+Do not add `needs: []` or other dependencies that bypass successful validation for
+the bot or image publication. Do not attach a Docker-in-Docker service to a runner
+that mounts the host Docker socket: volume mounts also apply to service containers
+and prevent DinD from creating its socket. If a different runner requires DinD,
+verify privileged mode and shared TLS certificates before adapting the transport.
+Do not fall back to unauthenticated TCP to bypass a failed TLS setup.
 
 Do not add a separate `validate_renovate` job. Its strict validation belongs at the
 start of `renovate`. Use the full Renovate image, `GIT_STRATEGY=fetch`, a resource group
@@ -146,7 +155,7 @@ unresolved markers into an active pipeline.
 4. Verify version-bump matching changes exactly the application fields. Exercise
    semantic version ordering, previews, registry paging and failed authentication
    with synthetic responses. Do not publish images merely to verify configuration.
-5. Identify required remote GitLab input support, runner/TLS capabilities, masked
+5. Identify required remote GitLab input support, runner socket binding, masked
    `RENOVATE_TOKEN`, merge permissions, required successful pipelines and schedule.
    Distinguish local validation from remote CI lint, real MR creation and automerge.
 

@@ -12,7 +12,7 @@ spec:
       default: auto
 ---
 
-stages: [renovate, validate, build_image]
+stages: [validate, renovate, build_image]
 
 renovate:
   stage: renovate
@@ -60,17 +60,13 @@ validate:
 build_image:
   stage: build_image
   image: node:26.13.1-alpine
-  services:
-    - name: docker:29.9.2-dind
-      alias: docker
-  variables:
-    DOCKER_HOST: tcp://docker:2376
-    DOCKER_TLS_CERTDIR: /certs
-    DOCKER_TLS_VERIFY: '1'
-    DOCKER_CERT_PATH: /certs/client
   resource_group: __PROJECT_SLUG__-image-publication
   before_script:
     - apk add --no-cache docker-cli docker-cli-buildx
+    - export DOCKER_HOST=unix:///var/run/docker.sock
+    - unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH DOCKER_TLS_CERTDIR
+    - 'test -S /var/run/docker.sock || { echo "Runner must mount /var/run/docker.sock into this job." >&2; exit 1; }'
+    - docker version
   script:
     - export ARTIFACT_BUILD="$[[ inputs.image-build ]]"
     - node scripts/publish.mjs
