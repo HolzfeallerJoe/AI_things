@@ -61,14 +61,19 @@ repository setting can override runner policy.
 
 ## Run modes and image decisions
 
-| Renovate input | Integration/production branch | Other branch |
+| Renovate input | `testing`, `main`, `master`, `develop` | Other branch |
 | --- | --- | --- |
-| `auto` | Regular run | Full dry-run |
+| `auto` | Regular run | Skip job entirely |
 | `run` | Regular run | Regular run |
 | `dry-run` | Full dry-run | Full dry-run |
 
 An explicit `run` uses the same grouping and automerge policy on every selected
 branch. Clear an inherited dry-run setting before selecting the requested mode.
+Keep the exact four-name auto allowlist in both the job rules and shell script.
+The job rules exclude auto runs on other branches before the runner starts. The
+shell guard exits successfully before requiring a token or invoking Renovate if
+called directly in auto mode on another branch. Explicit `run` and `dry-run`
+remain available on any selected branch in web or scheduled pipelines.
 Reject invalid modes, missing branch, missing bot token or missing project information
 before invoking Renovate. Pass the selected branch as a JSON array, not a comma-split
 string. Never silently process the repository default branch instead.
@@ -122,6 +127,9 @@ Resolve each role once and apply it consistently to all assets:
 Do not rename branches to fit the template. For an npm name containing `.`, first
 escape it as a regex literal, then JSON-escape that result before substituting into
 the raw JSON template. Parse the resulting JSON and test its version matches.
+
+Integration/production substitutions configure image publication roles. They do
+not replace Renovate's exact `testing`/`main`/`master`/`develop` auto allowlist.
 
 Other allowed adaptations are the pinned supported tool versions, application test
 commands, isolated database services, actual Compose filenames and dependency-manager

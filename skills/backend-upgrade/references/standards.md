@@ -5,7 +5,7 @@ These are required user conventions for configuration work within the requested 
 ## Dependency automation
 
 - Run the dependency bot through the project's CI platform, with scheduled and manual entry points.
-- Use the exact GitLab pipeline input `renovate-mode`, with `auto`, `run`, and `dry-run`, defaulting to `auto`. Resolve it to a regular run on the designated integration and production branches and to a dry-run on other branches. An explicit `run` may exercise a feature branch with the normal grouping and merge rules.
+- Use the exact GitLab pipeline input `renovate-mode`, with `auto`, `run`, and `dry-run`, defaulting to `auto`. Auto runs only on the exact branch names `testing`, `main`, `master`, and `develop`; other branches skip the Renovate job entirely. Explicit `run` or `dry-run` enables a selected feature branch with the normal grouping and merge rules.
 - Group minor and patch dependency updates into one merge request. Enable automerge after required checks succeed. Keep major updates in separate requests with manual merging.
 - Use a repository-wide concurrency limit of five open update requests. Exempt the minor/patch group where the bot supports that override. The remaining requests still follow a repository-wide limit; this is not an independent quota of five major requests plus the group.
 - For Renovate, use `rangeStrategy: "bump"` for supported managers such as npm, so manifest minimums and lockfiles advance together. Skip unstable prereleases by default.

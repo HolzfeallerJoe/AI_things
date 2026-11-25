@@ -2,7 +2,7 @@ spec:
   inputs:
     renovate-mode:
       type: string
-      description: 'auto: run on __INTEGRATION_BRANCH__/__PRODUCTION_BRANCH__, dry-run elsewhere. run: create update MRs. dry-run: preview only.'
+      description: 'auto: run only on testing/main/master/develop, skip elsewhere. run: create update MRs. dry-run: preview only.'
       options: [auto, run, dry-run]
       default: auto
     image-build:
@@ -33,6 +33,8 @@ renovate:
     RENOVATE_BINARY_SOURCE: global
     LOG_LEVEL: info
   rules:
+    - if: '"$[[ inputs.renovate-mode ]]" == "auto" && $CI_COMMIT_BRANCH !~ /^(testing|main|master|develop)$/'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH'
     - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH'
   script:
