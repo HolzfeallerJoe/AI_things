@@ -1,6 +1,6 @@
 ---
 name: backend-upgrade
-description: Use this skill when rewriting a backend project or making technical improvements to it.
+description: Use this skill when rewriting a backend project or making substantial technical improvements to it.
 ---
 
 # Backend rewrites and upgrades
