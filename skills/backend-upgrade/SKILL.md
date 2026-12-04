@@ -1,6 +1,6 @@
 ---
 name: backend-upgrade
-description: Plan, implement, and verify backend rewrites, dependency upgrades, and server migrations using shared conventions for dependency automation, CI, release versions, environment isolation, and data preservation. Use for coordinated modernization work rather than isolated feature development.
+description: Use this skill when rewriting a backend project or making technical improvements to it.
 ---
 
 # Backend rewrites and upgrades
