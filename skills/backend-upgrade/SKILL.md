@@ -1,11 +1,23 @@
 ---
 name: backend-upgrade
-description: Use this skill when rewriting a backend project or making substantial technical improvements to it.
+description: Use when the task plans or implements a backend rewrite,
+ migration, dependency upgrade, or substantial backend change.
+ Skip standalone testing, troubleshooting, and deployment verification.
 ---
 
 # Backend rewrites and upgrades
 
 Apply the shared conventions to the requested work while preserving the target project's architecture, language, hosting platform, and existing authorization boundaries. This skill does not authorize deployment, production writes, message delivery, remote pushes, or data deletion.
+
+## When to use this skill
+
+Apply this skill when the user asks to plan or implement a backend change.
+Use the verification guidance when validating that change as part of the
+same task.
+
+Skip this skill when the user only asks to test, inspect, compare, or
+diagnose an existing backend or deployment. Repeat tests against an
+already deployed rewrite count as standalone verification.
 
 ## Establish scope and evidence
 
