@@ -40,3 +40,6 @@
 [submodule "software/urban-train"]
 	path = software/urban-train
 	url = https://github.com/HolzfeallerJoe/urban-train.git
+[submodule "software/needle-bot"]
+	path = software/needle-bot
+	url = https://github.com/HolzfeallerJoe/needle-bot.git
