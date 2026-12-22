@@ -43,3 +43,6 @@
 [submodule "software/needle-bot"]
 	path = software/needle-bot
 	url = https://github.com/HolzfeallerJoe/needle-bot.git
+[submodule "software/wireless-sound"]
+	path = software/wireless-sound
+	url = https://github.com/HolzfeallerJoe/wireless-sound.git
